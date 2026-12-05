@@ -141,6 +141,9 @@ before(async () => {
 
   const { app } = await import('../src/app.js');
   const { prisma } = await import('../src/db.js');
+  // Seeded accounts must change their temporary password before using the portal (that rule is
+  // enforced by the API and stays on). The tests clear the flag so they can exercise the real features.
+  await prisma.user.updateMany({ data: { forcePasswordChange: false } });
   const sms = await import('../src/lib/sms.js');
   state.stepUp = await import('../src/lib/stepUp.js');
   state.prisma = prisma;

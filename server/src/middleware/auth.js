@@ -15,7 +15,9 @@ export async function authenticate(req, _res, next) {
     // Tokens are bound to the live session; logout clears it and revokes access immediately.
     if (!claims.sid || user.sessionId !== claims.sid) throw new ApiError(401, 'Session expired. Please sign in again.');
     req.auth = { ...claims, sessionId: user.sessionId, forcePasswordChange: user.forcePasswordChange };
-    if (user.forcePasswordChange && !['/me', '/change-password', '/logout'].includes(req.path)) throw new ApiError(403, 'Change your temporary password before using the portal.');
+    // Compare the full path: inside a mounted router req.path is relative, so '/me' would also match /attendance/me, /marks/me, etc.
+    const fullPath = `${req.baseUrl}${req.path}`.replace(/\/+$/, '');
+    if (user.forcePasswordChange && !['/api/v1/auth/me', '/api/v1/auth/change-password', '/api/v1/auth/logout'].includes(fullPath)) throw new ApiError(403, 'Change your temporary password before using the portal.');
     next();
   } catch (error) {
     next(error instanceof ApiError ? error : new ApiError(401, 'Session expired. Please sign in again.'));
