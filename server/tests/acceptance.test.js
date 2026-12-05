@@ -78,6 +78,11 @@ async function moveOtpClockBack(userId, scope) {
 }
 
 async function requestOtp(agent, scope) {
+  // Each test logs in fresh and may ask for the same scope within 60 seconds of an earlier test.
+  await state.prisma.stepUpOtp.updateMany({
+    where: { scope, createdAt: { gt: new Date(Date.now() - 60_000) } },
+    data: { createdAt: new Date(Date.now() - 120_000) },
+  });
   const result = await agent.post('/auth/step-up/request', { scope });
   assert.equal(result.status, 200, `OTP request failed: ${JSON.stringify(result.body)}`);
   return latestMessageCode();

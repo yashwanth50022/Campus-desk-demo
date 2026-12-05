@@ -37,7 +37,8 @@ offeringsRouter.get('/', requireRole('TEACHER', 'HOD', 'ADMIN'), asyncHandler(as
 
 offeringsRouter.get('/staff', requireRole('HOD', 'ADMIN'), asyncHandler(async (req, res) => {
   const user = await getActor(req);
-  const where = user.role === 'HOD' ? { departmentId: user.staff.departmentId } : {};
+  const teaching = { user: { role: { in: ['TEACHER', 'HOD'] } } };
+  const where = user.role === 'HOD' ? { ...teaching, departmentId: user.staff.departmentId } : teaching;
   const items = await prisma.staff.findMany({ where, select: { id: true, name: true, employeeId: true, departmentId: true }, orderBy: { name: 'asc' } });
   res.json({ items });
 }));

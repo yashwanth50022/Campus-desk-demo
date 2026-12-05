@@ -74,6 +74,14 @@ try {
   await db.department.update({ where: { id: ece.id }, data: { hodStaffId: staffRows[3].id } });
   if (!(await db.user.findUnique({ where: { loginId: 'ADMIN001' } }))) await db.user.create({ data: { loginId: 'ADMIN001', passwordHash, role: 'ADMIN', email: 'admin@demo.college.edu', forcePasswordChange: true } });
 
+  // Admins also use mobile step-up (subject changes), so the admin needs a verified mobile on file.
+  // Staff rows need a department, so admins live in a non-teaching "Administration" department.
+  const adminUser = await db.user.findUnique({ where: { loginId: 'ADMIN001' } });
+  const adminDept = await db.department.upsert({ where: { code: 'ADM' }, update: {}, create: { code: 'ADM', name: 'Administration' } });
+  if (!(await db.staff.findUnique({ where: { userId: adminUser.id } }))) {
+    await db.staff.create({ data: { userId: adminUser.id, employeeId: 'ADM001', name: 'System Administrator', designation: 'Administrator', departmentId: adminDept.id, mobileNumber: '+919000000000', mobileVerifiedAt: new Date() } });
+  }
+
   // Split each department across two sections so the same course has different teachers.
   const students = [];
   for (let i = 1; i <= 20; i += 1) {

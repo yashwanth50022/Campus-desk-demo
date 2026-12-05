@@ -14,7 +14,7 @@ adminRouter.use(authenticate, requireRole('ADMIN'));
 
 adminRouter.get('/overview', asyncHandler(async (_req,res) => {
   const [students, staff, departments, courses, sections, unpaid] = await Promise.all([
-    prisma.student.count(), prisma.staff.count(), prisma.department.count(), prisma.course.count(), prisma.section.count(),
+    prisma.student.count(), prisma.staff.count({ where: { user: { role: { in: ['TEACHER', 'HOD'] } } } }), prisma.department.count({ where: { code: { not: 'ADM' } } }), prisma.course.count(), prisma.section.count(),
     prisma.student.findMany({ include: { department: { include: { feeStructures: { where: { year: Number(process.env.ACADEMIC_YEAR_START)||new Date().getFullYear() } } } }, feePayments: { where: { feeStructure: { year: Number(process.env.ACADEMIC_YEAR_START)||new Date().getFullYear() } } } } }),
   ]);
   const due = unpaid.reduce((sum, student) => sum + student.department.feeStructures.filter((f) => f.year === (Number(process.env.ACADEMIC_YEAR_START)||new Date().getFullYear())).reduce((subtotal, f) => subtotal + f.amount, 0) - student.feePayments.reduce((subtotal, p) => subtotal + p.amount, 0), 0);
@@ -34,7 +34,12 @@ adminRouter.post('/users', validateBody(z.object({ loginId: z.string().trim().mi
     if (!section || section.departmentId !== input.departmentId || section.semester !== input.semester) throw new ApiError(400, 'Student department, section, and semester must match.');
   }
   if (['TEACHER','HOD'].includes(input.role) && !await prisma.department.findUnique({where:{id:input.departmentId}})) throw new ApiError(400, 'Select an existing department.');
+  // Admins need a verified mobile for step-up OTPs, which lives on a staff row in the Administration department.
+  const adminDept = input.role === 'ADMIN' && input.mobileNumber
+    ? await prisma.department.upsert({ where: { code: 'ADM' }, update: {}, create: { code: 'ADM', name: 'Administration' } })
+    : null;
   const user = await prisma.user.create({ data: { loginId: input.loginId, passwordHash, role: input.role, email: input.email, forcePasswordChange: true,
+    ...(adminDept ? { staff: { create: { employeeId: input.employeeId || input.loginId, name: input.name, designation: 'Administrator', departmentId: adminDept.id, mobileNumber: input.mobileNumber, mobileVerifiedAt: new Date() } } } : {}),
     ...(input.role === 'STUDENT' ? { student: { create: { usn: input.usn, name: input.name, departmentId: input.departmentId, sectionId: input.sectionId, semester: input.semester, admissionYear: input.admissionYear } } } : {}),
     ...(['TEACHER','HOD'].includes(input.role) ? { staff: { create: { employeeId: input.employeeId, name: input.name, designation: input.designation || input.role, departmentId: input.departmentId, mobileNumber: input.mobileNumber, mobileVerifiedAt: input.mobileNumber ? new Date() : null } } } : {}),
   }, select: { id:true, loginId:true, role:true, email:true, isActive:true, forcePasswordChange:true, student:{select:{id:true,usn:true,name:true,departmentId:true,sectionId:true,semester:true,admissionYear:true}}, staff:{select:{id:true,employeeId:true,name:true,designation:true,departmentId:true,mobileNumber:true,mobileVerifiedAt:true}} } });
