@@ -237,20 +237,21 @@ test('2. one teacher holds three subjects across three sections; clashes are 409
   assert.ok(new Set(teacherOfferings.map((item) => item.courseId)).size >= 3);
   assert.ok(new Set(teacherOfferings.map((item) => item.sectionId)).size >= 3);
 
-  const slot1 = await admin.post(`/offerings/${created.c401.id}/slots`, { weekday: 1, period: 1, room: 'CSE-301' });
+  // Friday (weekday 5) is free in the seeded timetable, so these slots cannot collide with demo data.
+  const slot1 = await admin.post(`/offerings/${created.c401.id}/slots`, { weekday: 5, period: 1, room: 'CSE-301' });
   assert.equal(slot1.status, 201, JSON.stringify(slot1.body));
-  const teacherClash = await admin.post(`/offerings/${created.c402.id}/slots`, { weekday: 1, period: 1, room: 'CSE-302' });
+  const teacherClash = await admin.post(`/offerings/${created.c402.id}/slots`, { weekday: 5, period: 1, room: 'CSE-302' });
   assert.equal(teacherClash.status, 409);
   assert.equal(teacherClash.body.error.code, 'TEACHER_SLOT_CLASH');
 
   // Different teacher in the same section/time is a section clash.
   const dOffering = await admin.post('/offerings', { courseId: state.ids.cs401, sectionId: sectionD.body.section.id, staffId: state.ids.fac003.id, academicYear: '2026-2027', slots: [] });
   assert.equal(dOffering.status, 201);
-  const dSlot = await admin.post(`/offerings/${dOffering.body.offering.id}/slots`, { weekday: 1, period: 1, room: 'CSE-401' });
+  const dSlot = await admin.post(`/offerings/${dOffering.body.offering.id}/slots`, { weekday: 5, period: 1, room: 'CSE-401' });
   assert.equal(dSlot.status, 201);
   const dSecond = await admin.post('/offerings', { courseId: state.ids.cs402, sectionId: sectionD.body.section.id, staffId: state.ids.fac002.id, academicYear: '2026-2027', slots: [] });
   assert.equal(dSecond.status, 201);
-  const sectionClash = await admin.post(`/offerings/${dSecond.body.offering.id}/slots`, { weekday: 1, period: 1, room: 'CSE-402' });
+  const sectionClash = await admin.post(`/offerings/${dSecond.body.offering.id}/slots`, { weekday: 5, period: 1, room: 'CSE-402' });
   assert.equal(sectionClash.status, 409);
   assert.equal(sectionClash.body.error.code, 'SECTION_SLOT_CLASH');
 
@@ -261,7 +262,7 @@ test('2. one teacher holds three subjects across three sections; clashes are 409
   const foreign = await other.post('/attendance', {
     offeringId: created.c401.id,
     slotId: slot1.body.item.id,
-    date: recentDateForWeekday(1),
+    date: recentDateForWeekday(5),
     records: [{ studentId: state.ids.studentA.id, status: 'PRESENT' }],
   });
   assert.equal(foreign.status, 403);
