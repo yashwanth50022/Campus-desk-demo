@@ -249,7 +249,8 @@ test('2. one teacher holds three subjects across three sections; clashes are 409
   assert.equal(dOffering.status, 201);
   const dSlot = await admin.post(`/offerings/${dOffering.body.offering.id}/slots`, { weekday: 5, period: 1, room: 'CSE-401' });
   assert.equal(dSlot.status, 201);
-  const dSecond = await admin.post('/offerings', { courseId: state.ids.cs402, sectionId: sectionD.body.section.id, staffId: state.ids.fac002.id, academicYear: '2026-2027', slots: [] });
+  // A third teacher who is free at that time, so only the section can clash.
+  const dSecond = await admin.post('/offerings', { courseId: state.ids.cs402, sectionId: sectionD.body.section.id, staffId: state.ids.fac001.id, academicYear: '2026-2027', slots: [] });
   assert.equal(dSecond.status, 201);
   const sectionClash = await admin.post(`/offerings/${dSecond.body.offering.id}/slots`, { weekday: 5, period: 1, room: 'CSE-402' });
   assert.equal(sectionClash.status, 409);
