@@ -9,10 +9,12 @@ export const OTP_TTL_MS = 5 * 60 * 1000;
 export const OTP_RESEND_COOLDOWN_MS = 60 * 1000;
 export const OTP_MAX_ATTEMPTS = 5;
 
-// Production grants last 10 minutes. Tests can lower/raise this without touching code.
+// A verified grant lasts 30 minutes by default (fixed, never extended by use).
+// Set STEP_UP_GRANT_TTL_MINUTES to change it.
+export const DEFAULT_GRANT_MINUTES = 30;
 export function grantTtlMs() {
   const minutes = Number(process.env.STEP_UP_GRANT_TTL_MINUTES);
-  return (Number.isFinite(minutes) && minutes > 0 ? minutes : 10) * 60 * 1000;
+  return (Number.isFinite(minutes) && minutes > 0 ? minutes : DEFAULT_GRANT_MINUTES) * 60 * 1000;
 }
 
 function preset() {

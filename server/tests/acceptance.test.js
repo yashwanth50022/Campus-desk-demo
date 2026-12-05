@@ -6,9 +6,11 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import EmbeddedPostgres from 'embedded-postgres';
 
 const SERVER_DIR = path.resolve(import.meta.dirname, '..');
+const require = createRequire(import.meta.url);
 const DEMO_PASSWORD = 'CampusDesk-Test-2026!';
 const state = {};
 
@@ -130,7 +132,7 @@ before(async () => {
     STEP_UP_GRANT_TTL_MINUTES: '30',
   });
 
-  execFileSync(process.execPath, [path.join(SERVER_DIR, 'node_modules/prisma/build/index.js'), 'migrate', 'deploy'], {
+  execFileSync(process.execPath, [require.resolve('prisma/build/index.js'), 'migrate', 'deploy'], {
     cwd: SERVER_DIR,
     env: process.env,
     stdio: 'pipe',
@@ -140,6 +142,7 @@ before(async () => {
   const { app } = await import('../src/app.js');
   const { prisma } = await import('../src/db.js');
   const sms = await import('../src/lib/sms.js');
+  state.stepUp = await import('../src/lib/stepUp.js');
   state.prisma = prisma;
   state.DevSmsOutbox = sms.devSmsOutbox;
 
@@ -396,4 +399,29 @@ test('6. grant lifetime, no extension on reuse, and logout revocation', async ()
   assert.ok(revoked.revokedAt, 'grant should be revoked on logout');
   const afterLogout = await agent.post('/attendance', payload);
   assert.equal(afterLogout.status, 401);
+});
+
+test('7. a verified grant lasts 30 minutes by default', async () => {
+  const saved = process.env.STEP_UP_GRANT_TTL_MINUTES;
+  delete process.env.STEP_UP_GRANT_TTL_MINUTES;
+  try {
+    assert.equal(state.stepUp.grantTtlMs(), 30 * 60 * 1000);
+  } finally {
+    if (saved !== undefined) process.env.STEP_UP_GRANT_TTL_MINUTES = saved;
+  }
+});
+
+test('8. HOD marks approval needs OTP verification', async () => {
+  const hod = state.agent();
+  await hod.login('FAC001');
+  const offering = state.ids.offering401A;
+  const before = await hod.post(`/marks/approve/${offering.id}`, {});
+  assert.equal(before.status, 403);
+  assert.equal(before.body.error.code, 'STEP_UP_REQUIRED');
+
+  await moveOtpClockBack(state.ids.fac001.userId, 'MARKS_WRITE');
+  await ensureGrant(hod, 'MARKS_WRITE');
+  const after = await hod.post(`/marks/approve/${offering.id}`, {});
+  // With the grant the request reaches the approval rules. 409 means marks are incomplete, which is fine here.
+  assert.ok([200, 409].includes(after.status), JSON.stringify(after.body));
 });

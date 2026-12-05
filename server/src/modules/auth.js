@@ -161,6 +161,17 @@ const stepUpUserLimiter = rateLimit({
   keyGenerator: (req) => req.auth?.sub || 'anonymous',
   message: { error: { message: 'Too many verification codes requested. Try again later.', code: 'OTP_RATE_LIMITED' } },
 });
+// Verification attempts get their own counter. Each OTP is already capped at 5 wrong
+// attempts, so this only stops floods; it must not share the 5-requests-per-10-minutes
+// budget of /request, or a normal verify would eat into it.
+const stepUpVerifyLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 20,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: (req) => req.auth?.sub || 'anonymous',
+  message: { error: { message: 'Too many verification attempts. Try again later.', code: 'OTP_RATE_LIMITED' } },
+});
 const stepUpIpLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
   limit: 20,
@@ -176,7 +187,7 @@ stepUpRouter.post('/request', stepUpUserLimiter, stepUpIpLimiter, requireRole('T
   res.json({ ok: true, ...result, message: 'A verification code has been sent to your registered mobile number.' });
 }));
 
-stepUpRouter.post('/verify', stepUpUserLimiter, requireRole('TEACHER', 'HOD', 'ADMIN'), validateBody(z.object({ scope: z.enum(STEP_UP_SCOPES), otp: z.string().regex(/^\d{6}$/) })), asyncHandler(async (req, res) => {
+stepUpRouter.post('/verify', stepUpVerifyLimiter, requireRole('TEACHER', 'HOD', 'ADMIN'), validateBody(z.object({ scope: z.enum(STEP_UP_SCOPES), otp: z.string().regex(/^\d{6}$/) })), asyncHandler(async (req, res) => {
   const user = await getActor(req);
   const result = await verifyStepUpOtp({ user, sessionId: req.auth.sid, scope: req.body.scope, code: req.body.otp, ip: req.ip });
   res.json({ ok: true, ...result });

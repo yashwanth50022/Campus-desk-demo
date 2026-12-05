@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {api} from '../lib/api.js';
+import {api,recordGrant} from '../lib/api.js';
 import {Button} from './Primitives.jsx';
 
 const scopeLabels={
@@ -34,7 +34,8 @@ export default function StepUpDialog({request,onClose}){
   if(!/^\d{6}$/.test(otp)){setError('Enter the 6-digit code.');return;}
   setVerifying(true);setError('');
   try{
-   await api.post('/auth/step-up/verify',{scope,otp});
+   const result=await api.post('/auth/step-up/verify',{scope,otp});
+   recordGrant(scope,result.expiresAt);
    request.resolve();
    onClose?.();
   }catch(e){setError(e.message);}finally{setVerifying(false);}
@@ -57,7 +58,7 @@ export default function StepUpDialog({request,onClose}){
      <Button disabled={verifying||otp.length!==6}>{verifying?'Verifying…':'Verify & continue'} <span>→</span></Button>
     </div>
    </div>
-   <p className="stepup-fine">The code expires in 5 minutes. A successful check lasts 10 minutes for this action only.</p>
+   <p className="stepup-fine">The code expires in 5 minutes. A successful check stays valid for 30 minutes for this kind of change only.</p>
   </form>
  </div>;
 }

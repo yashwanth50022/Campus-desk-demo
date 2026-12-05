@@ -127,7 +127,7 @@ export default function Marks({ user, onToast }) {
     setBusy(true);
     setError('');
     try {
-      const result = await api.post('/marks/approve/' + selected, {});
+      const result = await api.postStepUp('/marks/approve/' + selected, {}, 'MARKS_WRITE');
       onToast?.(result.count + ' marks approved and locked.');
       await loadGrid(selected);
       await load();

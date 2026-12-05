@@ -1,6 +1,14 @@
 const API='/api/v1';
 let refreshing=null;
 
+// Verified step-up windows per scope (scope -> expiry in ms). Display only: the server
+// is the real gate and re-checks every write.
+const grants=new Map();
+function announceGrants(){if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('campus-desk:grants'));}
+export function recordGrant(scope,expiresAt){grants.set(scope,new Date(expiresAt).getTime());announceGrants();}
+export function clearGrants(scope){if(scope)grants.delete(scope);else grants.clear();announceGrants();}
+export function activeGrants(){const now=Date.now();return [...grants].filter(([,exp])=>exp>now).map(([scope,exp])=>({scope,expiresAt:exp}));}
+
 export class ApiRequestError extends Error {
   constructor(message,{status,code,details}={}){super(message);this.name='ApiRequestError';this.status=status;this.code=code;this.details=details;}
 }
@@ -34,6 +42,7 @@ async function requestWithStepUp(method,path,body,scope){
  try{return await request(path,options);}
  catch(error){
   if(error.code!=='STEP_UP_REQUIRED')throw error;
+  clearGrants(scope);
   await awaitStepUp(scope,error.message);
   return request(path,options);
  }

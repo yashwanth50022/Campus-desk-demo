@@ -38,7 +38,7 @@ marksRouter.put('/', requireRole('TEACHER','HOD','ADMIN'), requireStepUp('MARKS_
   await audit({ userId: user.id, action: existing?.isLocked ? `MARK_ADMIN_OVERRIDE: ${req.body.overrideReason}` : 'MARK_UPDATED', tableName: 'marks', recordId: item.id, scope: 'MARKS_WRITE', offeringId: offering.id, oldValue: existing ? { score: existing.score, isLocked: existing.isLocked } : null, newValue: { score: item.score, component: item.component, offering: offering.course.code } });
   res.json({ item });
 }));
-marksRouter.post('/approve/:offeringId', requireRole('HOD'), asyncHandler(async (req, res) => {
+marksRouter.post('/approve/:offeringId', requireRole('HOD'), requireStepUp('MARKS_WRITE'), asyncHandler(async (req, res) => {
   const user = await getActor(req); const offering = await assertOfferingAccess(user, req.params.offeringId);
   const enrolled = await prisma.student.count({ where: { sectionId: offering.sectionId } });
   const draft = await prisma.mark.count({ where: { offeringId: offering.id, isLocked: false } });

@@ -2,7 +2,7 @@ import { prisma } from '../db.js';
 import { ApiError, asyncHandler } from './errors.js';
 
 // Every sensitive write must present a live grant for exactly this scope, for this
-// user, in this login session. Grants are short-lived, never extended by use, and
+// user, in this login session. Grants last 30 minutes, are never extended by use, and
 // are revoked when the session ends (logout / password reset).
 export function requireStepUp(scope) {
   return asyncHandler(async (req, _res, next) => {
